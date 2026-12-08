@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Гітарний тюнер</title>
+<meta name="claude:search" content="A chromatic guitar tuner with a large needle gauge in cents, a huge note name and six string buttons. It listens through the microphone, analyses an uploaded recording of a string, or plays reference tones to tune by ear. Presets for standard, drop D, half-step down, DADGAD, open G and open D, with A4 calibration. Black and white with a mint in-tune field.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool, calm and exact
+   IDEA a bench strobe tuner: one dial, one needle, one note
+   PICTURE the cents dial drawn large on a mint field, needle live, note name huge under it
+   COLOUR white ground, black ink, mint field for the dial and the in-tune state; night black, mint as ink
+   TYPE Space Grotesk 700 for note and title + Inter for text
+   LAYOUT laptop: title row with presets, dial band full width, strings row, actions; phone: same order stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0b0b);--ink:light-dark(#0b0b0b,#f1f1ef);--mute:light-dark(#5c5c5c,#a3a3a0);--line:light-dark(#d9d9d6,#2c2c2a);--mint:light-dark(#b8f5d0,#123524);--mintInk:light-dark(#0b0b0b,#b8f5d0);--flat:light-dark(#0b0b0b,#f1f1ef);--warn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1040px;margin:0 auto}
+header .wrap{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:end;justify-content:space-between}
+h1{font:700 clamp(32px,4vw,44px)/1.05 "Space Grotesk",sans-serif;letter-spacing:-.02em;margin:0}
+.ctl{display:flex;flex-wrap:wrap;gap:12px}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+select,input[type=number]{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;height:44px;padding:0 12px}
+input[type=number]{width:6.5em}
+select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.dial{background:var(--mint);color:var(--mintInk)}
+.dial .wrap{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center}
+.fig{position:relative;width:100%;max-width:760px;height:clamp(200px,34vw,300px)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#needle{transition:transform .12s linear}
+.read{display:grid;justify-items:center;gap:2px;margin-top:14px;text-align:center}
+#note{font:700 clamp(72px,12vw,128px)/1 "Space Grotesk",sans-serif;letter-spacing:-.03em}
+#note sub{font-size:.32em;vertical-align:baseline;margin-left:.06em;font-weight:500}
+#cents{font:600 20px Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#heard{font-size:14px;color:var(--mintInk);opacity:.75;min-height:1.55em}
+.stale #note,.stale #cents{opacity:.4}
+.ok #cents::after{content:" · в строї"}
+.strings{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.str{appearance:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;min-height:132px;padding:10px 4px 12px;display:grid;grid-template-rows:1fr auto auto;justify-items:center;gap:6px;cursor:pointer;font:inherit}
+.str i{display:block;width:var(--w);background:currentColor;height:100%;min-height:52px;border-radius:2px;opacity:.85}
+.str b{font:700 22px/1 "Space Grotesk",sans-serif}
+.str small{font-size:13px;line-height:1.3;color:var(--mute);text-align:center}
+.str small span{white-space:nowrap}
+.str:hover{border-color:var(--ink)}
+.str[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.str[aria-pressed=true] small{color:inherit;opacity:.7}
+.str.tuned:not([aria-pressed=true]){background:var(--mint);color:var(--mintInk)}
+.hint{font-size:14px;color:var(--mute);margin:10px 0 0}
+.acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{appearance:none;font:600 16px Inter,sans-serif;height:48px;padding:0 20px;border-radius:24px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn.main{background:var(--ink);color:var(--bg)}
+.btn:hover{opacity:.85}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:24px;padding:3px}
+.seg button{appearance:none;border:0;background:none;color:var(--ink);font:500 15px Inter,sans-serif;height:40px;padding:0 16px;border-radius:20px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#status{margin:14px 0 0;font-size:15px;max-width:68ch}
+#status.err{color:var(--warn)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:600px){.strings{gap:6px}.str{min-height:112px}.str b{font-size:19px}.str small span{display:block}.acts .btn{flex:1 1 auto}}
+@media(prefers-reduced-motion:reduce){#needle{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>Гітарний тюнер</h1>
+  <div class="ctl">
+    <label class="f" for="tuning">Стрій<select id="tuning"></select></label>
+    <label class="f" for="a4">Ля (A4), Гц<input id="a4" type="number" min="425" max="450" step="1" value="440" inputmode="numeric"></label>
+  </div>
+</div></header>
+
+<section class="band dial" id="dial" aria-label="Шкала налаштування"><div class="wrap">
+  <div class="fig" id="fig"><svg id="svg" aria-hidden="true"></svg></div>
+  <div class="read" aria-live="polite">
+    <div id="note">A<sub>2</sub></div>
+    <div id="cents">−12 центів</div>
+    <div id="heard">Приклад показу. Натисни «Слухати», щоб почати.</div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <div class="strings" id="strings" role="group" aria-label="Струни"></div>
+  <p class="hint">Режим «Авто» сам знаходить найближчу струну. «Вибрана струна» тримає ціль. Натиснута струна в будь-якому режимі звучить еталоном.</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="acts">
+    <button class="btn main" id="listen">Слухати</button>
+    <button class="btn" id="fileBtn">Аналіз запису</button>
+    <input id="file" type="file" accept="audio/*" class="sr" tabindex="-1">
+    <div class="seg" role="group" aria-label="Режим">
+      <button id="mAuto" aria-pressed="true">Авто</button>
+      <button id="mLock" aria-pressed="false">Вибрана струна</button>
+    </div>
+  </div>
+  <p id="status">Шкала: від −50 до +50 центів. Зелена зона ±5 центів, на слух різниці вже не чути.</p>
+</div></section>
+
+<script>
+{
+const NAMES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const TUNINGS=[
+  {id:'std',name:'Стандарт E A D G B E',m:[40,45,50,55,59,64]},
+  {id:'dropd',name:'Drop D',m:[38,45,50,55,59,64]},
+  {id:'half',name:'Пів тону нижче',m:[39,44,49,54,58,63]},
+  {id:'dadgad',name:'DADGAD',m:[38,45,50,55,57,62]},
+  {id:'openg',name:'Open G',m:[38,43,50,55,59,62]},
+  {id:'opend',name:'Open D',m:[38,45,50,54,57,62]}
+];
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem('gt.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('gt.'+k,JSON.stringify(v))}catch(e){}}};
+const st={tuning:store.get('tuning','std'),a4:store.get('a4',440),mode:'auto',target:1,listening:false};
+const tun=()=>TUNINGS.find(t=>t.id===st.tuning)||TUNINGS[0];
+const freqOf=m=>st.a4*2**((m-69)/12);
+const nameOf=m=>NAMES[((m%12)+12)%12];
+const octOf=m=>Math.floor(m/12)-1;
+
+$('tuning').innerHTML=TUNINGS.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
+$('tuning').value=st.tuning;$('a4').value=st.a4;
+
+function renderStrings(){
+  const w=[3.4,2.9,2.4,1.9,1.4,1.1];
+  $('strings').innerHTML=tun().m.map((m,i)=>`<button class="str" data-i="${i}" aria-pressed="${st.mode==='lock'&&st.target===i}" aria-label="Струна ${6-i}, ${nameOf(m)}${octOf(m)}"><i style="--w:${w[i]}px"></i><b>${nameOf(m)}<sub style="font-size:.55em;font-weight:500">${octOf(m)}</sub></b><small><span>${6-i} стр.</span> <span>${freqOf(m).toFixed(1)}</span></small></button>`).join('');
+}
+
+/* dial */
+const svg=$('svg');let needleDeg=-0.24*90;
+function drawDial(){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const cx=W/2,cy=H-6,R=Math.min(W/2-28,H-34),sweep=50;
+  const pt=(c,r)=>{const a=(c/50*sweep-90)*Math.PI/180;return[cx+r*Math.cos(a),cy+r*Math.sin(a)]};
+  let s='';
+  const [zx1,zy1]=pt(-5,R),[zx2,zy2]=pt(5,R),[zx3,zy3]=pt(5,R*.62),[zx4,zy4]=pt(-5,R*.62);
+  s+=`<path d="M${zx1},${zy1} A${R},${R} 0 0 1 ${zx2},${zy2} L${zx3},${zy3} A${R*.62},${R*.62} 0 0 0 ${zx4},${zy4}Z" fill="currentColor" opacity=".12"/>`;
+  const [ax1,ay1]=pt(-50,R),[ax2,ay2]=pt(50,R);
+  s+=`<path d="M${ax1},${ay1} A${R},${R} 0 0 1 ${ax2},${ay2}" fill="none" stroke="currentColor" stroke-width="1.5"/>`;
+  const step=W<520?10:5;
+  for(let c=-50;c<=50;c+=step){
+    const major=c%25===0,[x1,y1]=pt(c,R),[x2,y2]=pt(c,R-(major?22:11));
+    s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" stroke-width="${major?2:1}"/>`;
+    if(major){const [tx,ty]=pt(c,R+15);s+=`<text x="${tx}" y="${ty}" text-anchor="middle" dominant-baseline="middle" font-size="13" font-family="Inter" fill="currentColor">${c>0?'+'+c:c===0?'0':'−'+(-c)}</text>`}
+  }
+  s+=`<text x="${pt(-50,R)[0]}" y="${pt(-50,R)[1]+26}" font-size="13" font-family="Inter" fill="currentColor" text-anchor="middle" opacity=".75">нижче</text>`;
+  s+=`<text x="${pt(50,R)[0]}" y="${pt(50,R)[1]+26}" font-size="13" font-family="Inter" fill="currentColor" text-anchor="middle" opacity=".75">вище</text>`;
+  s+=`<g id="needle" style="transform-origin:${cx}px ${cy}px;transform:rotate(${needleDeg}deg)"><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy-R+4}" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></g><circle cx="${cx}" cy="${cy}" r="7" fill="currentColor"/>`;
+  svg.innerHTML=s;
+}
+const roDial=new ResizeObserver(drawDial);roDial.observe(svg);
+
+function show(midiT,cents,freq,src){
+  const c=Math.max(-50,Math.min(50,cents));
+  needleDeg=c/50*50;
+  const n=$('needle');if(n)n.style.transform=`rotate(${needleDeg}deg)`;
+  $('note').innerHTML=`${nameOf(midiT)}<sub>${octOf(midiT)}</sub>`;
+  const r=Math.round(cents);
+  $('cents').textContent=r===0?'0 центів':`${r>0?'+':'−'}${Math.abs(r)} ${Math.abs(r)%10===1&&Math.abs(r)%100!==11?'цент':'центів'}`;
+  const ok=Math.abs(cents)<=5;
+  $('dial').classList.toggle('ok',ok);$('dial').classList.remove('stale');
+  if(freq){const hm=Math.round(69+12*Math.log2(freq/st.a4));$('heard').textContent=`${src}: ${nameOf(hm)}${octOf(hm)} · ${freq.toFixed(1)} Гц${Math.abs(cents)>50?(cents>0?' · затягни менше':' · підтягни'):''}`}
+  document.querySelectorAll('.str').forEach(b=>b.classList.toggle('tuned',ok&&tun().m[+b.dataset.i]===midiT));
+}
+
+function judge(freq,src){
+  const ms=tun().m;let i=st.target;
+  if(st.mode==='auto'){let best=1e9;ms.forEach((m,k)=>{const d=Math.abs(1200*Math.log2(freq/freqOf(m)));if(d<best){best=d;i=k}})}
+  const cents=1200*Math.log2(freq/freqOf(ms[i]));
+  show(ms[i],cents,freq,src);
+}
+
+/* YIN pitch detection */
+function yin(buf,sr){
+  let rms=0;for(let i=0;i<buf.length;i++)rms+=buf[i]*buf[i];rms=Math.sqrt(rms/buf.length);
+  if(rms<0.008)return -1;
+  const tMin=Math.floor(sr/1000),tMax=Math.min(Math.floor(sr/60),buf.length>>1),W=buf.length-tMax;
+  const d=new Float32Array(tMax+1);d[0]=1;let sum=0,tau=-1;
+  for(let t=1;t<=tMax;t++){let s=0;for(let i=0;i<W;i++){const x=buf[i]-buf[i+t];s+=x*x}sum+=s;d[t]=sum?s*t/sum:1}
+  for(let t=tMin;t<tMax;t++){if(d[t]<0.12){while(t+1<tMax&&d[t+1]<d[t])t++;tau=t;break}}
+  if(tau<0)return -1;
+  const a=d[tau-1],b=d[tau],c=d[tau+1],den=a+c-2*b;
+  const shift=den?(a-c)/(2*den):0;
+  return sr/(tau+shift);
+}
+
+/* mic */
+let ctx=null,an=null,stream=null,raf=0,last=0,lastHeard=0,ema=null;
+function getCtx(){if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC()}if(ctx.state==='suspended')ctx.resume();return ctx}
+function status(t,err){$('status').textContent=t;$('status').classList.toggle('err',!!err)}
+async function listen(){
+  if(st.listening){stop();return}
+  try{
+    const c=getCtx();
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const srcNode=c.createMediaStreamSource(stream);an=c.createAnalyser();an.fftSize=4096;srcNode.connect(an);
+    st.listening=true;$('listen').textContent='Зупинити';status('Слухаю. Смикни одну струну і дай їй звучати.');
+    const buf=new Float32Array(an.fftSize);
+    const tick=ts=>{raf=requestAnimationFrame(tick);if(ts-last<45)return;last=ts;an.getFloatTimeDomainData(buf);
+      const f=yin(buf,c.sampleRate);
+      if(f>0&&f<1100){ema=ema&&Math.abs(1200*Math.log2(f/ema))<40?ema*.7+f*.3:f;lastHeard=ts;judge(ema,'Чути')}
+      else if(ts-lastHeard>1500){$('dial').classList.add('stale');ema=null}};
+    raf=requestAnimationFrame(tick);
+  }catch(e){
+    status('Мікрофон тут заблоковано. У вікні Claude доступ до мікрофона закритий: відкрий цей файл у звичайній вкладці браузера або скористайся «Аналіз запису» чи еталонними звуками струн.',true);
+  }
+}
+function stop(){cancelAnimationFrame(raf);stream&&stream.getTracks().forEach(t=>t.stop());stream=null;st.listening=false;$('listen').textContent='Слухати';$('dial').classList.add('stale');status('Зупинено.')}
+
+/* recorded file */
+$('fileBtn').addEventListener('click',()=>$('file').click());
+$('file').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;status('Аналізую запис…');
+  try{
+    const c=getCtx(),ab=await c.decodeAudioData(await f.arrayBuffer()),x=ab.getChannelData(0),sr=ab.sampleRate;
+    const N=4096,hop=2048,out=[];
+    for(let i=Math.floor(sr*.15);i+N<x.length&&out.length<400;i+=hop){const p=yin(x.subarray(i,i+N),sr);if(p>0&&p<1100)out.push(p)}
+    if(out.length<3){status('Не вдалося знайти чисту ноту. Запиши одну струну, 2–4 секунди, без інших звуків.',true);return}
+    out.sort((a,b)=>a-b);const med=out[out.length>>1];
+    judge(med,'У записі');status(`Запис «${f.name}»: медіана з ${out.length} вимірів. Підкрути кілок і запиши ще раз.`);
+  }catch(err){status('Цей файл не вдалося прочитати. Підійде MP3, WAV, M4A або OGG.',true)}
+  e.target.value='';
+});
+
+/* reference tone: additive pluck, exact pitch */
+function pluck(f){
+  try{const c=getCtx(),t=c.currentTime,out=c.createGain();out.gain.value=.22;out.connect(c.destination);
+    for(let h=1;h<=8;h++){const o=c.createOscillator(),g=c.createGain();o.frequency.value=f*h;
+      const a=(h===1?1:.6/h)*(h%2?1:.8);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+2.8/(1+h*.35));
+      o.connect(g).connect(out);o.start(t);o.stop(t+3)}}catch(e){status('Браузер не дав відтворити звук.',true)}
+}
+
+$('strings').addEventListener('click',e=>{const b=e.target.closest('.str');if(!b)return;const i=+b.dataset.i;st.target=i;
+  if(st.mode==='lock')renderStrings();
+  const m=tun().m[i];pluck(freqOf(m));
+  if(!st.listening){show(m,0,null);$('heard').textContent=`Еталон: ${nameOf(m)}${octOf(m)} · ${freqOf(m).toFixed(2)} Гц`}});
+function setMode(m){st.mode=m;$('mAuto').setAttribute('aria-pressed',m==='auto');$('mLock').setAttribute('aria-pressed',m==='lock');renderStrings()}
+$('mAuto').addEventListener('click',()=>setMode('auto'));
+$('mLock').addEventListener('click',()=>setMode('lock'));
+$('listen').addEventListener('click',listen);
+$('tuning').addEventListener('change',e=>{st.tuning=e.target.value;store.set('tuning',st.tuning);renderStrings()});
+$('a4').addEventListener('change',e=>{const v=Math.max(425,Math.min(450,Math.round(+e.target.value)||440));e.target.value=v;st.a4=v;store.set('a4',v);renderStrings()});
+
+renderStrings();
+}
+</script>
+</body>
+</html>
