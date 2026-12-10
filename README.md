@@ -6,7 +6,7 @@ Small single-page tools. No build step: each folder is a self-contained `index.h
 |---|---|---|
 | [`tuner/`](tuner/) | Guitar tuner: microphone with YIN pitch detection, recording analysis, reference tones, six tunings, A4 425–450 Hz | https://tuner-gitara.netlify.app |
 | [`metronome/`](metronome/) | Metronome with common time signatures | — |
-| [`chess-clock/`](chess-clock/) | Two-player chess clock | — |
+| [`chess-clock/`](chess-clock/) | Two-player chess clock in real-time 3D (Three.js): one roof-shaped clock, rolling drum counters, Fischer, delay, Bronstein, time odds. A tuning panel for shape and camera is in the file, off by default (`const TUNE=false`) | https://volodya-chess-clock.netlify.app |
 
 ## Deploy
 
